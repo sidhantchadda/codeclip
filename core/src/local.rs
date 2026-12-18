@@ -114,7 +114,12 @@ fn player_directory() -> Result<PathBuf> {
     }
     // The installer places the executable and its matching assets together.
     // Never fall back to a developer checkout for an installed executable.
-    let exe = env::current_exe()?;
+    player_for_executable(&env::current_exe()?)
+}
+
+fn player_for_executable(executable: &Path) -> Result<PathBuf> {
+    // macOS can return the bin/ symlink rather than the bundle path.
+    let exe = executable.canonicalize()?;
     if let Some(dir) = exe
         .parent()
         .filter(|dir| dir.ends_with("libexec/codeclip-local"))
@@ -122,4 +127,21 @@ fn player_directory() -> Result<PathBuf> {
         return Ok(dir.join("visuals"));
     }
     Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("../visuals"))
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn installed_symlink_uses_the_bundled_player() {
+    let root = tempfile::tempdir().unwrap();
+    let bundle = root.path().join("libexec/codeclip-local");
+    let bin = root.path().join("bin");
+    fs::create_dir_all(&bundle).unwrap();
+    fs::create_dir(&bin).unwrap();
+    fs::write(bundle.join("codeclip-local"), []).unwrap();
+    let link = bin.join("codeclip-local");
+    std::os::unix::fs::symlink("../libexec/codeclip-local/codeclip-local", &link).unwrap();
+    assert_eq!(
+        player_for_executable(&link).unwrap(),
+        bundle.canonicalize().unwrap().join("visuals")
+    );
 }
