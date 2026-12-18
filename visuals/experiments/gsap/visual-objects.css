@@ -1,0 +1,38 @@
+/* Shared visual objects control paint only. Animator CSS owns shape and positioning.
+   Important declarations keep scene CSS and animated inline paint from breaking themes. */
+ .clip-root [data-visual-object="surface"] {
+  background: var(--visual-surface-background) !important;
+  color: var(--visual-surface-color) !important;
+  border-color: var(--visual-surface-border) !important;
+  box-shadow: var(--visual-surface-shadow) !important;
+  text-shadow: none !important;
+}
+ .clip-root [data-visual-object="highlight"] {
+  background: var(--visual-highlight-background) !important;
+  color: var(--visual-highlight-color) !important;
+  border-color: var(--visual-highlight-border) !important;
+  box-shadow: var(--visual-highlight-shadow) !important;
+  text-shadow: none !important;
+}
+ .clip-root [data-visual-object="secondary"] {
+  background: var(--visual-secondary-background) !important;
+  color: var(--visual-secondary-color) !important;
+  border-color: var(--visual-secondary-border) !important;
+  box-shadow: var(--visual-secondary-shadow) !important;
+  text-shadow: none !important;
+}
+ .clip-root [data-visual-object="connector"] {
+  background: var(--visual-connector-background) !important;
+  color: var(--visual-connector-color) !important;
+  border-color: var(--visual-connector-border) !important;
+  box-shadow: var(--visual-connector-shadow) !important;
+  text-shadow: none !important;
+}
+ .clip-root [data-visual-object="muted"] {
+  background: var(--visual-muted-background) !important;
+  color: var(--visual-muted-color) !important;
+  border-color: var(--visual-muted-border) !important;
+  box-shadow: var(--visual-muted-shadow) !important;
+  text-shadow: none !important;
+}
+.clip-root [data-visual-object]:not([data-visual-object="connector"]) { border-style: solid; border-width: 1px; }

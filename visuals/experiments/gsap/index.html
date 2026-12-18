@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b0a" />
+    <title>Codeclip</title>
+  </head>
+  <body>
+    <main class="player-stage" aria-label="Codeclip video player">
+      <div class="grain" aria-hidden="true"></div>
+      <header>
+        <span class="mark"></span><span>CODECLIP</span>
+      </header>
+      <section class="canvas" aria-label="Animation canvas">
+        <div class="scene-clock"></div><div class="clip-root"></div>
+      </section>
+      <section id="subtitles" class="subtitle-region" aria-label="Subtitles" aria-live="polite">
+        <div class="subtitle-safe-area"><p class="subtitle-line"></p></div>
+
+      </section>
+      <section class="player-controls" aria-label="Playback controls">
+        <div class="scrub-preview" hidden aria-hidden="true"><div class="scrub-image"></div><span class="scrub-time"></span></div>
+        <input class="progress" type="range" min="0" max="1" step="0.01" value="0" aria-label="Seek" />
+        <div class="control-row">
+        <button class="transport" type="button" aria-label="Play" aria-keyshortcuts="Space">▶</button>
+          <div class="volume-control">
+            <button class="mute-toggle" type="button" aria-label="Mute" aria-keyshortcuts="M" title="Mute (M)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4Z"/><path class="volume-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="volume-cross" d="m16 9 6 6m0-6-6 6"/></svg></button>
+            <input class="volume-slider" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" />
+          </div>
+          <button class="captions-toggle" type="button" aria-label="Subtitles" aria-pressed="true" aria-controls="subtitles" title="Hide subtitles">CC</button>
+          <span class="time-display"><span class="elapsed">0:00</span> / <span class="total">0:00</span></span>
+          <span class="theme-control">
+            <select class="theme-select" aria-label="Theme" title="Change theme">
+              <option value="ocean">Dark</option>
+              <option value="paper" selected>Light</option>
+              <option value="dark">Mint</option>
+              <option value="pastel">Paper</option>
+            </select>
+          </span>
+          <div class="settings-control">
+            <button class="settings-toggle" type="button" aria-label="Playback settings" title="Playback settings" aria-haspopup="menu" aria-expanded="false" aria-controls="speed-menu">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9.5 3-.5 2-2 1-2-.5-2 3 1.5 1.5v3L3 14.5l2 3 2-.5 2 1 .5 3h5l.5-3 2-1 2 .5 2-3-1.5-1.5v-3L21 8.5l-2-3-2 .5-2-1-.5-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+            <div class="settings-panel" id="speed-menu" role="menu" aria-label="Playback speed" hidden>
+              <div class="settings-heading" role="presentation">Playback speed</div>
+            </div>
+          </div>
+          <button class="fullscreen-toggle" type="button" aria-label="Enter fullscreen" aria-keyshortcuts="f" title="Enter fullscreen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" /></svg></button>
+        </div>
+      </section>
+      <button class="center-play" type="button" aria-label="Play" aria-keyshortcuts="Space"><span aria-hidden="true">▶</span></button>
+      <p class="player-status" role="status"></p>
+      <audio class="narration-audio" preload="auto"></audio>
+    </main>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

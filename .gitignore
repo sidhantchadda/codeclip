@@ -1,0 +1,8 @@
+/target/
+/visuals/node_modules/
+.env
+.env.*
+.codeclip/
+codeclip-output/
+runs/
+.DS_Store
