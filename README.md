@@ -40,7 +40,27 @@ cargo test --locked --test local
 
 ## Configure generation
 
-Use `--config models.toml` with just the settings you want to override. The built-in defaults are shown below.
+Pass a TOML file with `--config`. Copy the [annotated example](codeclip.example.toml) or include just the settings you want to change. Omitted settings use their defaults.
+
+### Investigation parallelism
+
+By default, Codeclip plans up to four investigation tasks and can run all four at once. To let Codeclip plan up to 12 tasks while running at most four at a time, save this as `codeclip.toml`.
+
+```toml
+[exploration]
+max_investigators = 12   # Total tasks for the clip
+max_parallel_agents = 4  # Tasks that can run at once
+```
+
+```sh
+codeclip-local . --config codeclip.toml --prompt "How does login work?"
+```
+
+The planner may choose fewer tasks. Raising the total can increase model usage. Raising the parallel limit can reduce waiting, up to your provider’s rate limits. To see how many tasks ran, check `exploration.planned_investigators` and `exploration.completed_investigators` in `metrics.json`.
+
+### Models, narration and animation
+
+These are the local defaults for the most common settings. Scene generation has its own parallel limit, independent of the investigators.
 
 ```toml
 [model]
@@ -50,7 +70,16 @@ reasoning_effort = "none"
 story_name = "gpt-6.2-sol"
 story_reasoning_effort = "medium"
 
+[story]
+target_duration_seconds = 60  # Approximate clip length
+
+[tts]
+model = "eleven_v4"
+voice = "r1KmysJdVYZjJCm4mL3b"
+speed = 1.0  # Speaking rate from 0.7 to 1.2
+
 [rendering]
+max_parallel_generations = 8  # Scenes generated at once
 generation_model = "gpt-6.2-sol"
 generation_reasoning_effort = "high"
 repair_model = "gpt-6-luna"
