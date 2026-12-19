@@ -8,27 +8,16 @@ Ask a question about a repository and get a narrated HTML video with a seekable 
 
 ## Quickstart
 
-Install from source on macOS or Linux with Git, stable Rust and Cargo (edition 2024), Node.js 22 or 24, and pnpm 10 or 11. On macOS, install the Xcode command line tools.
+On Apple silicon or Linux (ARM64 or x64), set `OPENAI_API_KEY` and `ELEVENLABS_API_KEY` in your shell, then run these commands from your repository.
 
 ```sh
-git clone https://github.com/sidhantchadda/codeclip.git
-cd codeclip
-node install.mjs
-export PATH="$HOME/.local/bin:$PATH"
-codeclip --help
-```
-
-The installer puts `codeclip` in `~/.local/bin` and bundles the matching player under `~/.local/libexec/codeclip`. Set `PREFIX` to change that location. Keep Node.js installed and add the bin directory to your shell’s PATH. If you already have an older hosted build, check `which codeclip` before running. The source build runs locally by default.
-
-Set `OPENAI_API_KEY` and `ELEVENLABS_API_KEY` in your shell with your usual secret manager. From any repository, ask a question in quotes.
-
-```sh
+brew install sidhantchadda/codeclip/codeclip
 codeclip "How does login work?"
 ```
 
-**Provider charges apply.** Codeclip requests the fastest supported tiers by default. Add `--cheap` for standard model rates. For personal previews on macOS, install Zoe Premium or Ava Premium and use `--voice Zoe` or `--voice Ava` to skip the ElevenLabs key.
+Open the printed `video.html` path to watch offline. **Provider charges apply.** Add `--cheap` for standard model rates.
 
-Open the printed `video.html` path in a browser. The audio and animation are embedded, so playback works offline.
+[Build from source](#build-from-source) · [Configure generation](#configure-generation)
 
 ## Configure generation
 
@@ -47,6 +36,8 @@ codeclip "How does Redis resize a hash table?" --repo ../redis --cheap
 | `--voice VOICE` | Choose an ElevenLabs voice ID or a named Premium voice on macOS. |
 | `-o DIR` | Save to a new directory. Otherwise Codeclip creates a unique run directory. |
 
+For personal previews on macOS, install Zoe Premium or Ava Premium and use `--voice Zoe` or `--voice Ava` to skip the ElevenLabs key.
+
 Use `codeclip --help-advanced` for per-stage models, reasoning effort, parallelism and provider settings. The planner can choose fewer investigators than requested. Larger budgets can increase costs.
 
 For scripts, `codeclip generate` still accepts the original flags. Use `codeclip generate --help-advanced` for details.
@@ -62,6 +53,20 @@ Check `metrics.json` and `animation-generation-metrics.json` for usage and estim
 Run on repositories you are authorized to share with your providers. The investigation sends selected source excerpts and context to the configured model endpoint. ElevenLabs receives narration text when selected. Apple speech runs on-device for personal previews. Only point `--model-base-url` and `--tts-base-url` at trusted endpoints. They receive the corresponding API keys.
 
 The output directory contains a report, script, audio, source references and diagnostics. Review these files and the HTML before sharing. Source links can include local paths, and generated scenes contain executable JavaScript. Use an isolated environment when evaluating unfamiliar code.
+
+## Build from source
+
+On macOS or Linux, install Git, stable Rust and Cargo (edition 2024), Node.js 22 or 24 and pnpm 10 or 11. On macOS, install the Xcode command line tools.
+
+```sh
+git clone https://github.com/sidhantchadda/codeclip.git
+cd codeclip
+node install.mjs
+export PATH="$HOME/.local/bin:$PATH"
+codeclip --help
+```
+
+The installer puts `codeclip` in `~/.local/bin` and the matching player in `~/.local/libexec/codeclip`. Set `PREFIX` to change that location. Keep Node.js installed. Check `which codeclip` if you have multiple installations.
 
 ## Development
 
