@@ -8,10 +8,11 @@ Ask a question about a repository and get a narrated HTML video with a seekable 
 
 ## Quickstart
 
-On Apple silicon or Linux (ARM64 or x64), set `OPENAI_API_KEY` and `ELEVENLABS_API_KEY` in your shell, then run these commands from your repository.
+On Apple silicon or Linux (ARM64 or x64), set `OPENAI_API_KEY` and `ELEVENLABS_API_KEY` in your shell. Replace `./root_project_dir` with the path to your repository.
 
 ```sh
 brew install sidhantchadda/codeclip/codeclip
+cd ./root_project_dir
 codeclip "How does login work?"
 ```
 
