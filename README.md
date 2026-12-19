@@ -1,4 +1,4 @@
-# Codeclip Core
+# Codeclip
 
 Ask a question about a repository and get a narrated HTML video with a seekable timeline, captions, themes and links back to the code. The local CLI builds the clip on your machine and calls your model and voice providers directly. You don't need a Codeclip account.
 
@@ -7,8 +7,8 @@ Ask a question about a repository and get a narrated HTML video with a seekable 
 Use macOS or Linux with Git, stable Rust and Cargo (edition 2024), Node.js 22 or 24, and pnpm 10 or 11. On macOS, install the Xcode command line tools.
 
 ```sh
-git clone https://github.com/sidhantchadda/codeclip-core.git
-cd codeclip-core
+git clone https://github.com/sidhantchadda/codeclip.git
+cd codeclip
 node install-local.mjs
 export PATH="$HOME/.local/bin:$PATH"
 codeclip-local --help
