@@ -2,9 +2,9 @@
 
 https://github.com/user-attachments/assets/9684abec-5054-4e50-aaa0-d47602acb9a1
 
-For large repositories, you can configure Codeclip to run hundreds of agents in parallel. While some read your diff, others trace dependencies across your codebase. One narrated clip shows you what changed, what it affects, and why it matters.
+Codeclip is a Rust library and CLI for generating narrated motion graphics from code. Ask a question about a repository and Codeclip traces the relevant code across files to build an interactive HTML video.
 
-Ask a question about a repository and get a narrated HTML video with a seekable timeline, captions, themes and links back to the code. The local CLI builds the clip on your machine and calls your model and voice providers directly. You don't need a Codeclip account!
+For example, ask *“How does Redis resize a hash table while it’s still in use?”* You can watch keys move from the old table to the new one, then follow a lookup to see how Redis finds a key during the move. Pause the video and click a linked element to open the source code behind it.
 
 ## Quickstart
 
