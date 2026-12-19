@@ -46,7 +46,7 @@ try {
     throw error;
   }
   console.log('Installed ' + bin);
-  console.log('Get started: ' + bin + ' generate --help');
+  console.log('Get started: ' + bin + ' --help');
 } finally {
   if (await exists(backup) && !await exists(dest)) console.error('Previous installation saved at ' + backup);
   else await rm(stage, {recursive:true,force:true});

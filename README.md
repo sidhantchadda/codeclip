@@ -15,48 +15,47 @@ git clone https://github.com/sidhantchadda/codeclip.git
 cd codeclip
 node install.mjs
 export PATH="$HOME/.local/bin:$PATH"
-codeclip generate --help
+codeclip --help
 ```
 
 The installer puts `codeclip` in `~/.local/bin` and bundles the matching player under `~/.local/libexec/codeclip`. Set `PREFIX` to change that location. Keep Node.js installed and add the bin directory to your shell’s PATH. If you already have an older hosted build, check `which codeclip` before running. The source build runs locally by default.
 
-Set `OPENAI_API_KEY` and `ELEVENLABS_API_KEY` in your shell with your usual secret manager. For a personal preview on macOS, install Zoe Premium or Ava Premium and use `--tts macos` to skip the ElevenLabs key.
-
-**Provider charges apply.** The default requests premium speed tiers. To try Codeclip on its own source at standard rates, run this from the checkout.
+Set `OPENAI_API_KEY` and `ELEVENLABS_API_KEY` in your shell with your usual secret manager. From any repository, ask a question in quotes.
 
 ```sh
-codeclip generate . --cost-saving --output codeclip-output/first \
-  --prompt "How does the story plan become a timed animation?"
+codeclip "How does login work?"
 ```
 
-Open `codeclip-output/first/video.html` in a browser. The audio and animation are embedded, so playback works offline. Omit `--output` to create a unique run directory automatically.
+**Provider charges apply.** Codeclip requests the fastest supported tiers by default. Add `--cheap` for standard model rates. For personal previews on macOS, install Zoe Premium or Ava Premium and use `--voice Zoe` or `--voice Ava` to skip the ElevenLabs key.
+
+Open the printed `video.html` path in a browser. The audio and animation are embedded, so playback works offline.
 
 ## Configure generation
 
-Use `codeclip generate --help` for all options and their defaults. Flags apply to one run.
-
 ```sh
-codeclip generate . --prompt "How does login work?" \
-  --max-investigators 12 --max-parallel-agents 6 \
-  --video-length-seconds 90 --max-parallel-generations 4 \
-  --animation-model gpt-6.2-sol --animation-reasoning-effort high
+codeclip "How does login work?" --duration 90 --agents 12
+codeclip "How does Redis resize a hash table?" --repo ../redis --cheap
 ```
 
-This lets Codeclip plan up to 12 investigation tasks, run six at once, and later animate up to four scenes at a time. The planner can choose fewer tasks. Raising the total can increase model usage. Check `exploration.planned_investigators` and `exploration.completed_investigators` in `metrics.json`.
+| Option | Effect for this run |
+| --- | --- |
+| `--repo PATH` | Read another repository. Defaults to the current directory. |
+| `--duration 90` | Aim for 90 seconds of narration. The default target is 60. |
+| `--agents 12` | Allow up to 12 investigation tasks and 12 running at once. Both limits default to four. |
+| `--deep` | Double the default task and source-reading budgets. Concurrency stays the same. Explicit limits take priority. |
+| `--cheap` | Request standard rates. By default Sol uses Ultrafast and Luna uses Fast. |
+| `--voice VOICE` | Choose an ElevenLabs voice ID or a named Premium voice on macOS. |
+| `-o DIR` | Save to a new directory. Otherwise Codeclip creates a unique run directory. |
 
-| Stage | Flags | Defaults |
-| --- | --- | --- |
-| Investigation | `--max-investigators`, `--max-parallel-agents` | 4 tasks, 4 at once |
-| Investigation and report | `--model`, `--reasoning-effort` | `gpt-6-luna`, `none` |
-| Script and scenes | `--story-model`, `--story-reasoning-effort` | `gpt-6.2-sol`, `medium` |
-| Target length | `--video-length-seconds` | About 60 seconds, timed to the narration |
-| Narration | `--tts`, `--tts-model`, `--voice`, `--tts-speed` | ElevenLabs with a key, `eleven_v4`, built-in voice ID, 1.0× |
-| Animation | `--animation-model`, `--animation-reasoning-effort`, `--max-parallel-generations` | `gpt-6.2-sol`, `high`, 8 scenes at once |
-| Animation repairs | `--repair-model`, `--repair-reasoning-effort` | `gpt-6-luna`, `medium` |
+Use `codeclip --help-advanced` for per-stage models, reasoning effort, parallelism and provider settings. The planner can choose fewer investigators than requested. Larger budgets can increase costs.
 
-- By default Sol uses Ultrafast and Luna uses Fast. Use `--fast` to request Fast throughout, or `--cost-saving` for standard rates. Your provider may limit available models and tiers.
-- Use `--brief path/to/question.md` for longer requests and `--json` for machine-readable progress.
-- Check `metrics.json` and `animation-generation-metrics.json` for usage and estimates. Check `cost.pricing_complete` before relying on totals.
+For scripts, `codeclip generate` still accepts the original flags. Use `codeclip generate --help-advanced` for details.
+
+```sh
+codeclip generate . --brief question.md --json
+```
+
+Check `metrics.json` and `animation-generation-metrics.json` for usage and estimates. Check `cost.pricing_complete` before relying on totals.
 
 ## Data and trust
 

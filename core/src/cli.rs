@@ -8,6 +8,122 @@ use std::{
     path::{Path, PathBuf},
 };
 
+// The positional question and the script-oriented generate command converge
+// before any repository access, provider selection, or billing.
+#[derive(clap::Args)]
+struct QuestionArgs {
+    /// What should the clip explain?
+    question: String,
+    /// Repository to investigate.
+    #[arg(long, default_value = ".", value_name = "PATH")]
+    repo: PathBuf,
+    /// Save the clip in a new directory.
+    #[arg(short, long, value_name = "DIR")]
+    output: Option<PathBuf>,
+    /// Emit newline-delimited JSON events.
+    #[arg(long, hide_short_help = true)]
+    json: bool,
+    #[command(flatten)]
+    options: LocalOptions,
+}
+
+fn help_options(command: clap::Command) -> clap::Command {
+    use clap::{Arg, ArgAction};
+    command
+        .arg(
+            Arg::new("help_advanced")
+                .long("help-advanced")
+                .action(ArgAction::HelpLong)
+                .help("Show all generation options"),
+        )
+        .mut_args(|arg| {
+            if arg.get_help_heading().is_some() {
+                arg.hide_short_help(true)
+            } else {
+                arg
+            }
+        })
+}
+
+/// Extend a CLI with local questions without duplicating any subcommand parsing.
+pub fn parse_cli<C: clap::Parser>(local: impl FnOnce(GenerateArgs) -> C) -> C {
+    use clap::{Args, FromArgMatches, parser::ValueSource};
+    let mut command = help_options(QuestionArgs::augment_args(C::command()))
+        .disable_help_flag(true)
+        .arg(
+            clap::Arg::new("help")
+                .global(true)
+                .short('h')
+                .long("help")
+                .action(clap::ArgAction::HelpShort)
+                .help("Show common options"),
+        )
+        .subcommand_required(false)
+        .subcommand_negates_reqs(true)
+        .mut_subcommand("generate", help_options)
+        .override_usage("codeclip [OPTIONS] \"QUESTION\"\n       codeclip <COMMAND> [OPTIONS]")
+        .after_help("Try  codeclip \"How does login work?\" --cheap");
+    // Clap's built-in help subcommand prints long help, including advanced flags.
+    let mut args: Vec<_> = std::env::args_os().collect();
+    if args.len() == 1 {
+        args.push("--help".into());
+    } else if args[1] == "help" && (args.len() == 2 || (args.len() == 3 && args[2] == "generate")) {
+        args.remove(1);
+        args.push("--help".into());
+    }
+    let mut matches = command
+        .try_get_matches_from_mut(args)
+        .unwrap_or_else(|e| e.exit());
+    if matches.subcommand_name().is_some() {
+        // The hosted build also accepts global options before a subcommand.
+        if command.get_arguments().any(|a| {
+            !a.is_global_set()
+                && matches.value_source(a.get_id().as_str()) == Some(ValueSource::CommandLine)
+        }) {
+            command
+                .error(
+                    clap::error::ErrorKind::ArgumentConflict,
+                    "Put generation flags after the generate command.",
+                )
+                .exit();
+        }
+        return C::from_arg_matches_mut(&mut matches).unwrap_or_else(|e| e.exit());
+    }
+    if command.get_arguments().any(|a| {
+        a.is_global_set()
+            && matches.value_source(a.get_id().as_str()) == Some(ValueSource::CommandLine)
+    }) {
+        command
+            .error(
+                clap::error::ErrorKind::ArgumentConflict,
+                "Use an explicit command with global account options.",
+            )
+            .exit();
+    }
+    let q = QuestionArgs::from_arg_matches_mut(&mut matches).unwrap_or_else(|e| e.exit());
+    // Avoid starting a paid run on a misspelled subcommand, e.g. "genrate".
+    if q.question
+        .trim()
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
+    {
+        command
+            .error(
+                clap::error::ErrorKind::InvalidSubcommand,
+                "Ask a question in quotes or use codeclip generate --prompt for a single word.",
+            )
+            .exit();
+    }
+    local(GenerateArgs {
+        repository: q.repo,
+        prompt: Some(q.question),
+        brief: None,
+        output: q.output,
+        json: q.json,
+        options: q.options,
+    })
+}
+
 #[derive(clap::Args)]
 pub struct GenerateArgs {
     /// Repository to investigate.
@@ -48,40 +164,49 @@ fn speech_rate(value: &str) -> Result<f32, String> {
 #[derive(clap::Args)]
 #[group(id = "local_options", multiple = true)]
 pub struct LocalOptions {
-    /// Use standard rates. By default Codeclip requests the fastest supported tier.
-    #[arg(long, conflicts_with = "fast")]
-    cost_saving: bool,
-    /// Request Fast for every model instead of Ultrafast where available.
+    /// Plan up to N investigators and allow that many to run at once.
+    #[arg(long, value_name = "N", value_parser = positive, conflicts_with_all = ["max_investigators", "max_parallel_agents"])]
+    agents: Option<usize>,
+    /// Double the default investigation and reading budgets. May cost more.
     #[arg(long)]
+    deep: bool,
+    /// Aim for this many seconds of narration.
+    #[arg(long = "duration", alias = "video-length-seconds", value_name = "SECONDS", value_parser = clap::value_parser!(u32).range(1..), default_value_t = StoryConfig::default().target_duration_seconds)]
+    video_length_seconds: u32,
+    /// Use standard model rates. Default runs prioritize speed.
+    #[arg(long = "cheap", alias = "cost-saving", conflicts_with = "fast")]
+    cost_saving: bool,
+    /// ElevenLabs voice ID or Zoe/Ava Premium on macOS.
+    #[arg(long, value_name = "VOICE")]
+    voice: Option<String>,
+    /// Request Fast for every model instead of Ultrafast where available.
+    #[arg(long, help_heading = "Speed")]
     fast: bool,
 
-    /// Total investigation tasks, including repository context.
-    #[arg(long, help_heading = "Investigation", value_parser = positive, default_value_t = ExplorationConfig::default().max_investigators)]
-    max_investigators: usize,
+    /// Total investigation tasks, including repository context. Defaults to 4, or 8 with --deep.
+    #[arg(long, help_heading = "Investigation", value_parser = positive)]
+    max_investigators: Option<usize>,
     /// Investigators running at once, up to --max-investigators.
     #[arg(long, help_heading = "Investigation", value_parser = positive, default_value_t = ExplorationConfig::default().max_parallel_agents)]
     max_parallel_agents: usize,
-    /// Files per investigator on the first read.
-    #[arg(long, help_heading = "Investigation", value_parser = positive, default_value_t = ExplorationConfig::default().max_files_per_agent)]
-    max_files_per_agent: usize,
-    /// Source bytes per investigator on the first read.
-    #[arg(long, help_heading = "Investigation", value_parser = positive, default_value_t = ExplorationConfig::default().max_source_bytes_per_agent)]
-    max_source_bytes_per_agent: usize,
-    /// Extra files per investigator. Set to 0 to skip follow-up reads.
-    #[arg(long, help_heading = "Investigation", default_value_t = ExplorationConfig::default().max_followup_files)]
-    max_followup_files: usize,
-    /// Source bytes for each follow-up read.
-    #[arg(long, help_heading = "Investigation", default_value_t = ExplorationConfig::default().max_followup_bytes)]
-    max_followup_bytes: usize,
+    /// Files per investigator on the first read. Defaults to 24, or 48 with --deep.
+    #[arg(long, help_heading = "Investigation", value_parser = positive)]
+    max_files_per_agent: Option<usize>,
+    /// Initial source bytes per investigator. Defaults to 250000, or 500000 with --deep.
+    #[arg(long, help_heading = "Investigation", value_parser = positive)]
+    max_source_bytes_per_agent: Option<usize>,
+    /// Extra files per investigator. Defaults to 8, or 16 with --deep. Set to 0 to disable.
+    #[arg(long, help_heading = "Investigation")]
+    max_followup_files: Option<usize>,
+    /// Extra bytes per investigator. Defaults to 100000, or 200000 with --deep.
+    #[arg(long, help_heading = "Investigation")]
+    max_followup_bytes: Option<usize>,
     /// Model for investigation and report synthesis.
     #[arg(long, visible_alias = "investigation-model", help_heading = "Investigation", default_value_t = ModelConfig::default().name)]
     model: String,
     #[arg(long, alias = "investigation-reasoning-effort", help_heading = "Investigation", default_value_t = ModelConfig::default().reasoning_effort)]
     reasoning_effort: String,
 
-    /// Target clip length. Actual duration follows the narration.
-    #[arg(long, help_heading = "Story and narration", value_parser = clap::value_parser!(u32).range(1..), default_value_t = StoryConfig::default().target_duration_seconds)]
-    video_length_seconds: u32,
     /// Model for the script and scene plan.
     #[arg(long, help_heading = "Story and narration", default_value_t = ModelConfig::default().story_name)]
     story_model: String,
@@ -93,9 +218,6 @@ pub struct LocalOptions {
     /// ElevenLabs model.
     #[arg(long, help_heading = "Story and narration", default_value_t = TtsConfig::default().model)]
     tts_model: String,
-    /// ElevenLabs voice ID.
-    #[arg(long, help_heading = "Story and narration", default_value_t = TtsConfig::default().voice)]
-    voice: String,
     /// Speaking rate from 0.7 to 1.2.
     #[arg(long, help_heading = "Story and narration", value_parser = speech_rate, default_value_t = TtsConfig::default().speed)]
     tts_speed: f32,
@@ -127,12 +249,25 @@ pub struct LocalOptions {
 impl LocalOptions {
     fn config(self) -> Result<RunConfig> {
         let mut c = RunConfig::local(None, self.fast, self.cost_saving)?;
-        c.exploration.max_investigators = self.max_investigators;
-        c.exploration.max_parallel_agents = self.max_parallel_agents;
-        c.exploration.max_files_per_agent = self.max_files_per_agent;
-        c.exploration.max_source_bytes_per_agent = self.max_source_bytes_per_agent;
-        c.exploration.max_followup_files = self.max_followup_files;
-        c.exploration.max_followup_bytes = self.max_followup_bytes;
+        let e = &mut c.exploration;
+        let scale = if self.deep { 2 } else { 1 };
+        e.max_investigators = self
+            .agents
+            .or(self.max_investigators)
+            .unwrap_or(e.max_investigators * scale);
+        e.max_parallel_agents = self.agents.unwrap_or(self.max_parallel_agents);
+        e.max_files_per_agent = self
+            .max_files_per_agent
+            .unwrap_or(e.max_files_per_agent * scale);
+        e.max_source_bytes_per_agent = self
+            .max_source_bytes_per_agent
+            .unwrap_or(e.max_source_bytes_per_agent * scale);
+        e.max_followup_files = self
+            .max_followup_files
+            .unwrap_or(e.max_followup_files * scale);
+        e.max_followup_bytes = self
+            .max_followup_bytes
+            .unwrap_or(e.max_followup_bytes * scale);
         c.model.name = self.model;
         c.model.reasoning_effort = self.reasoning_effort;
         c.model.story_name = self.story_model;
@@ -140,7 +275,13 @@ impl LocalOptions {
         c.model.base_url = self.model_base_url;
         c.story.target_duration_seconds = self.video_length_seconds;
         c.tts.model = self.tts_model;
-        c.tts.voice = self.voice;
+        if let Some(voice) = self.voice {
+            ensure!(
+                !voice.trim().is_empty(),
+                "Provide a voice ID or a premium macOS voice name"
+            );
+            c.tts.voice = voice;
+        }
         c.tts.speed = self.tts_speed;
         c.tts.response_format = self.audio_format;
         c.tts.base_url = self.tts_base_url;
@@ -171,7 +312,13 @@ impl GenerateArgs {
         } = self;
         let prompt = read_brief(prompt, brief.as_deref())?;
         let focus = crate::focus::FocusContext::resolve(prompt)?;
-        let tts = options.tts;
+        let tts = match (options.tts, options.voice.as_deref()) {
+            (None, Some(name)) if crate::tts::premium_voice(name) => {
+                Some(crate::tts::LocalTts::Macos)
+            }
+            (None, Some(_)) => Some(crate::tts::LocalTts::Elevenlabs),
+            (explicit, _) => explicit,
+        };
         let config = options.config()?;
         let progress = |stage: &str| {
             if json {
@@ -249,6 +396,53 @@ mod tests {
     }
 
     #[test]
+    fn shortcuts_set_limits_and_preserve_explicit_overrides() {
+        let defaults = ExplorationConfig::default();
+        let deep = TestCli::parse_from(["generate", "--deep"])
+            .args
+            .options
+            .config()
+            .unwrap()
+            .exploration;
+        assert_eq!(deep.max_investigators, defaults.max_investigators * 2);
+        assert_eq!(deep.max_parallel_agents, defaults.max_parallel_agents);
+        assert_eq!(deep.max_files_per_agent, defaults.max_files_per_agent * 2);
+        assert_eq!(
+            deep.max_source_bytes_per_agent,
+            defaults.max_source_bytes_per_agent * 2
+        );
+        assert_eq!(deep.max_followup_files, defaults.max_followup_files * 2);
+        assert_eq!(deep.max_followup_bytes, defaults.max_followup_bytes * 2);
+
+        let config = TestCli::parse_from([
+            "generate",
+            "--agents",
+            "12",
+            "--duration",
+            "90",
+            "--deep",
+            "--cheap",
+            "--max-files-per-agent",
+            "3",
+            "--max-followup-files",
+            "0",
+        ])
+        .args
+        .options
+        .config()
+        .unwrap();
+        assert_eq!(config.exploration.max_investigators, 12);
+        assert_eq!(config.exploration.max_parallel_agents, 12);
+        assert_eq!(config.exploration.max_files_per_agent, 3);
+        assert_eq!(config.exploration.max_followup_files, 0);
+        assert_eq!(config.story.target_duration_seconds, 90);
+        assert_eq!(config.model.service_tier(), Some("default"));
+        for flag in ["--max-investigators", "--max-parallel-agents"] {
+            assert!(TestCli::try_parse_from(["generate", "--agents", "12", flag, "6"]).is_err());
+        }
+    }
+
+    #[test]
     fn separate_limits_models_and_narration() {
         let options = TestCli::parse_from([
             "generate",
@@ -314,6 +508,8 @@ mod tests {
     #[test]
     fn reject_invalid_flags_before_starting() {
         for (flag, value) in [
+            ("--agents", "0"),
+            ("--duration", "0"),
             ("--max-investigators", "0"),
             ("--max-parallel-agents", "0"),
             ("--max-parallel-generations", "0"),

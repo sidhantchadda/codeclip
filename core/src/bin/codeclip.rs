@@ -17,7 +17,10 @@ enum Command {
 
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
-    let Command::Generate(args) = Cli::parse().command;
+    let Command::Generate(args) = codeclip_core::cli::parse_cli(|args| Cli {
+        command: Command::Generate(args),
+    })
+    .command;
     let json = args.json;
     match args.run().await {
         Ok(()) => std::process::ExitCode::SUCCESS,

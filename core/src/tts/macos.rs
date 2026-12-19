@@ -20,15 +20,28 @@ unsafe extern "C" {
     ) -> i32;
 }
 
-pub(super) fn select_voice() -> Result<&'static str> {
-    select(|id| {
+pub(super) fn select_voice(name: Option<&str>) -> Result<&'static str> {
+    select(name, |id| {
         let id = CString::new(id).unwrap();
         // SAFETY: the native lookup borrows this terminated string only for this call.
         unsafe { cc_voice_status(id.as_ptr()) }
     })
 }
 
-fn select(status: impl Fn(&str) -> i32) -> Result<&'static str> {
+fn select(name: Option<&str>, status: impl Fn(&str) -> i32) -> Result<&'static str> {
+    if let Some(name) = name {
+        ensure!(
+            super::premium_voice(name),
+            "For macOS, use --voice Zoe or --voice Ava"
+        );
+        let id = if name.eq_ignore_ascii_case("zoe") {
+            ZOE
+        } else {
+            AVA
+        };
+        ensure!(status(id) > 0, "{name} Premium is not installed. {INSTALL}");
+        return Ok(id);
+    }
     // Prefer the selected US voice when eligible, otherwise Zoe then Ava.
     match (status(ZOE), status(AVA)) {
         (2, _) => Ok(ZOE),
@@ -145,11 +158,28 @@ mod tests {
     use super::*;
     #[test]
     fn only_premium_voices_are_candidates() {
-        assert_eq!(select(|_| 1).unwrap(), ZOE);
-        assert_eq!(select(|id| if id == AVA { 2 } else { 1 }).unwrap(), AVA);
-        assert_eq!(select(|id| i32::from(id == AVA)).unwrap(), AVA);
-        assert_eq!(select(|id| i32::from(id == ZOE)).unwrap(), ZOE);
-        assert!(select(|_| 0).unwrap_err().to_string().contains("Download"));
+        assert_eq!(select(None, |_| 1).unwrap(), ZOE);
+        assert_eq!(
+            select(None, |id| if id == AVA { 2 } else { 1 }).unwrap(),
+            AVA
+        );
+        assert_eq!(select(None, |id| i32::from(id == AVA)).unwrap(), AVA);
+        assert_eq!(select(None, |id| i32::from(id == ZOE)).unwrap(), ZOE);
+        assert!(
+            select(None, |_| 0)
+                .unwrap_err()
+                .to_string()
+                .contains("Download")
+        );
+    }
+    #[test]
+    fn named_voice_requires_the_requested_premium_voice() {
+        assert_eq!(
+            select(Some("Ava"), |id| if id == ZOE { 2 } else { 1 }).unwrap(),
+            AVA
+        );
+        assert!(select(Some("zoe"), |id| i32::from(id == AVA)).is_err());
+        assert!(select(Some("other"), |_| 1).is_err());
     }
     #[test]
     fn measured_cuts_survive_unicode_and_blank_lines() {

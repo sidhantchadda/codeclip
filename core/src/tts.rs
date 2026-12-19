@@ -18,6 +18,10 @@ pub enum LocalTts {
     Elevenlabs,
 }
 
+pub(crate) fn premium_voice(name: &str) -> bool {
+    name.eq_ignore_ascii_case("zoe") || name.eq_ignore_ascii_case("ava")
+}
+
 pub fn prepare_local(config: &mut TtsConfig, requested: Option<LocalTts>) -> Result<()> {
     let has_key = std::env::var(&config.api_key_env).is_ok_and(|v| !v.trim().is_empty());
     let use_mac = match requested {
@@ -30,7 +34,9 @@ pub fn prepare_local(config: &mut TtsConfig, requested: Option<LocalTts>) -> Res
         bail!("Apple narration requires macOS. Set ELEVENLABS_API_KEY to use ElevenLabs.");
         #[cfg(target_os = "macos")]
         {
-            let voice = macos::select_voice()?;
+            let name =
+                (config.voice != TtsConfig::default().voice).then_some(config.voice.as_str());
+            let voice = macos::select_voice(name)?;
             config.macos_voice = Some(voice);
             eprintln!(
                 "Using {} Premium on this Mac. Personal, non-commercial use only. Do not share publicly.",
