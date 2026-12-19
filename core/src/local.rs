@@ -19,6 +19,7 @@ pub async fn generate(
     mut config: RunConfig,
     tts: Option<crate::tts::LocalTts>,
     progress: &(dyn Fn(&str) + Sync),
+    checkout_player: &Path,
 ) -> Result<PathBuf> {
     ensure!(repository.is_dir(), "Repository must be a directory");
     let key = &config.model.api_key_env;
@@ -29,7 +30,7 @@ pub async fn generate(
     crate::tts::prepare_local(&mut config.tts, tts)?;
 
     // Never discover executable player code in the repository being investigated.
-    let visuals = player_directory()?;
+    let visuals = player_directory(checkout_player)?;
     let script = visuals.join("local.mjs");
     ensure!(
         script.is_file(),
@@ -108,40 +109,37 @@ pub async fn generate(
     Ok(video)
 }
 
-fn player_directory() -> Result<PathBuf> {
+fn player_directory(checkout_player: &Path) -> Result<PathBuf> {
     if let Some(path) = env::var_os("CODECLIP_VISUALS_DIR") {
         return Ok(PathBuf::from(path));
     }
     // The installer places the executable and its matching assets together.
     // Never fall back to a developer checkout for an installed executable.
-    player_for_executable(&env::current_exe()?)
+    player_for_executable(&env::current_exe()?, checkout_player)
 }
 
-fn player_for_executable(executable: &Path) -> Result<PathBuf> {
+fn player_for_executable(executable: &Path, checkout_player: &Path) -> Result<PathBuf> {
     // macOS can return the bin/ symlink rather than the bundle path.
     let exe = executable.canonicalize()?;
-    if let Some(dir) = exe
-        .parent()
-        .filter(|dir| dir.ends_with("libexec/codeclip-local"))
-    {
+    if let Some(dir) = exe.parent().filter(|dir| dir.ends_with("libexec/codeclip")) {
         return Ok(dir.join("visuals"));
     }
-    Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("../visuals"))
+    Ok(checkout_player.to_owned())
 }
 
 #[cfg(all(test, unix))]
 #[test]
 fn installed_symlink_uses_the_bundled_player() {
     let root = tempfile::tempdir().unwrap();
-    let bundle = root.path().join("libexec/codeclip-local");
+    let bundle = root.path().join("libexec/codeclip");
     let bin = root.path().join("bin");
     fs::create_dir_all(&bundle).unwrap();
     fs::create_dir(&bin).unwrap();
-    fs::write(bundle.join("codeclip-local"), []).unwrap();
-    let link = bin.join("codeclip-local");
-    std::os::unix::fs::symlink("../libexec/codeclip-local/codeclip-local", &link).unwrap();
+    fs::write(bundle.join("codeclip"), []).unwrap();
+    let link = bin.join("codeclip");
+    std::os::unix::fs::symlink("../libexec/codeclip/codeclip", &link).unwrap();
     assert_eq!(
-        player_for_executable(&link).unwrap(),
+        player_for_executable(&link, Path::new("unused")).unwrap(),
         bundle.canonicalize().unwrap().join("visuals")
     );
 }

@@ -1,9 +1,23 @@
 use clap::Parser;
-use codeclip_core::cli::{LocalArgs, emit_event};
+use codeclip_core::cli::{GenerateArgs, emit_event};
+
+/// Turn a question about a repository into a narrated HTML video.
+#[derive(Parser)]
+#[command(name = "codeclip", version)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(clap::Subcommand)]
+enum Command {
+    /// Generate a clip locally with your own provider keys.
+    Generate(GenerateArgs),
+}
 
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
-    let args = LocalArgs::parse();
+    let Command::Generate(args) = Cli::parse().command;
     let json = args.json;
     match args.run().await {
         Ok(()) => std::process::ExitCode::SUCCESS,

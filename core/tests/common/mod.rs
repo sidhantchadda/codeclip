@@ -183,11 +183,6 @@ impl Provider {
             worker: Some(worker),
         }
     }
-    pub fn config(&self, directory: &Path) -> std::path::PathBuf {
-        let path = directory.join("config.toml");
-        fs::write(&path, format!("[model]\nbase_url = {:?}\napi_key_env = 'PATH'\n[exploration]\nmax_investigators = 1\n", self.url)).unwrap();
-        path
-    }
 }
 impl Drop for Provider {
     fn drop(&mut self) {

@@ -9,29 +9,33 @@ fn standalone_cli_exports_with_mock_providers() {
     let tmp = tempfile::tempdir().unwrap();
     let work = tmp.path();
     repository(&work.join("repo"));
-    let config = provider.config(work);
-    let settings = fs::read_to_string(&config)
-        .unwrap()
-        .replace("'PATH'", "'OPENAI_API_KEY'");
-    fs::write(
-        config,
-        format!("{settings}\n[tts]\nbase_url = {:?}\n", provider.url),
-    )
-    .unwrap();
     fs::write(work.join("question.md"), "Explain the retry queue").unwrap();
     let exe = std::env::var_os("CODECLIP_TEST_BIN")
-        .unwrap_or_else(|| env!("CARGO_BIN_EXE_codeclip-local").into());
+        .unwrap_or_else(|| env!("CARGO_BIN_EXE_codeclip").into());
     let result = Command::new(exe)
         .current_dir(work)
         .env_remove("CODECLIP_VISUALS_DIR")
         .env("OPENAI_API_KEY", "test-only-model-key")
         .env("ELEVENLABS_API_KEY", "test-only-voice-key")
         .args([
+            "generate",
             "repo",
             "--brief",
             "question.md",
-            "--config",
-            "config.toml",
+            "--model-base-url",
+            &provider.url,
+            "--tts-base-url",
+            &provider.url,
+            "--max-investigators",
+            "1",
+            "--max-parallel-agents",
+            "1",
+            "--video-length-seconds",
+            "90",
+            "--animation-model",
+            "gpt-6-luna",
+            "--animation-reasoning-effort",
+            "low",
             "--output",
             "out",
             "--json",
@@ -55,14 +59,21 @@ fn standalone_cli_exports_with_mock_providers() {
         "GSAP notice missing"
     );
     assert!(!html.contains("test-only-"));
-    assert!(
-        provider
-            .requests
-            .lock()
-            .unwrap()
+    {
+        let requests = provider.requests.lock().unwrap();
+        let story = requests
             .iter()
-            .any(|r| r["service_tier"] == "ultrafast")
-    );
+            .find(|r| r["text"]["format"]["name"] == "story_package")
+            .unwrap();
+        assert_eq!(story["model"], "gpt-6.2-sol");
+        assert_eq!(story["service_tier"], "ultrafast");
+        let input: Value = serde_json::from_str(story["input"].as_str().unwrap()).unwrap();
+        assert_eq!(input["reference_duration_seconds"], 90);
+        let animation = requests.last().unwrap();
+        assert_eq!(animation["model"], "gpt-6-luna");
+        assert_eq!(animation["reasoning"]["effort"], "low");
+        assert_eq!(animation["service_tier"], "fast");
+    }
     if std::env::var_os("PLAYWRIGHT_MODULE").is_some() {
         let standalone = work.join("standalone.html");
         fs::copy(video, &standalone).unwrap();

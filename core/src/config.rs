@@ -480,20 +480,9 @@ mod tests {
     }
 
     #[test]
-    fn example_config_includes_a_valid_rate_card() {
-        let path =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../codeclip.example.toml");
-        let config = RunConfig::from_path(&path).expect("example config should parse");
-
+    fn default_rate_card_covers_the_local_models() {
+        let config = RunConfig::default();
         assert_eq!(config.pricing.currency, "USD");
-        let defaults = RunConfig::default();
-        assert_eq!(config.model.name, defaults.model.name);
-        assert_eq!(config.model.story_name, defaults.model.story_name);
-        assert_eq!(
-            config.rendering.generation_model,
-            defaults.rendering.generation_model
-        );
-        assert_eq!(config.rendering.generation_reasoning_effort, "high");
         for model in [
             &config.model.name,
             &config.model.story_name,
@@ -508,12 +497,6 @@ mod tests {
                     .contains_key(&format!("{model}:fast"))
             );
         }
-        assert_eq!(config.rendering.repair_model, "gpt-6-luna");
-        assert_eq!(config.rendering.repair_reasoning_effort, "medium");
-        assert_eq!(
-            serde_json::to_value(&config.pricing.openai_models).unwrap(),
-            serde_json::to_value(&defaults.pricing.openai_models).unwrap()
-        );
         assert_eq!(
             config.pricing.openai_models["gpt-6-luna"].input_per_million_tokens_usd,
             0.10

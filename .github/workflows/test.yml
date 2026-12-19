@@ -1,0 +1,19 @@
+name: Test Codeclip
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@10
+      - run: pnpm --dir visuals install --frozen-lockfile --ignore-scripts
+      - run: cargo test --locked --all-features
+      - name: Check the installed CLI with mock providers
+        run: |
+          PREFIX="$RUNNER_TEMP/codeclip" node install.mjs
+          CODECLIP_TEST_BIN="$RUNNER_TEMP/codeclip/bin/codeclip" cargo test --locked --test local
