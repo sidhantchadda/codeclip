@@ -2,6 +2,7 @@
 
 https://github.com/user-attachments/assets/9684abec-5054-4e50-aaa0-d47602acb9a1
 
+For large repositories, you can configure Codeclip to run hundreds of agents in parallel. While some read your diff, others trace dependencies across your codebase. One narrated clip shows you what changed, what it affects, and why it matters.
 
 Ask a question about a repository and get a narrated HTML video with a seekable timeline, captions, themes and links back to the code. The local CLI builds the clip on your machine and calls your model and voice providers directly. You don't need a Codeclip account!
 
