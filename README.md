@@ -1,5 +1,7 @@
 # Codeclip
 
+[![Watch the Codeclip demo (55 seconds)](https://trycodeclip.com/codeclip-demo.png)](https://trycodeclip.com/codeclip-demo.mp4)
+
 Ask a question about a repository and get a narrated HTML video with a seekable timeline, captions, themes and links back to the code. The local CLI builds the clip on your machine and calls your model and voice providers directly. You don't need a Codeclip account.
 
 ## Quickstart
